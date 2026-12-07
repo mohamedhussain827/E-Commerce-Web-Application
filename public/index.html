@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shopsmith – Everyday goods, made well</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f4f6f8;--surface:#fff;--ink:#12202b;--muted:#5d6b78;--line:#dde3e9;--brand:#0e6b5c;--brand-d:#0a5247;--hi:#ffd34e;--danger:#c0392b;--r:10px}
+@media(prefers-color-scheme:dark){:root{--bg:#0f171d;--surface:#17222a;--ink:#eaf0f4;--muted:#93a3b0;--line:#27353f;--brand:#2fb9a2;--brand-d:#27a08b;--danger:#ff7d6e}}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 Inter,system-ui,sans-serif;background:var(--bg);color:var(--ink)}
+h1,h2,h3,.logo{font-family:'Bricolage Grotesque',Inter,sans-serif;letter-spacing:-.02em;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--hi);outline-offset:2px}
+header{position:sticky;top:0;z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.bar{max-width:1100px;margin:auto;padding:12px 20px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.logo{font-size:24px;font-weight:800;text-decoration:none;color:var(--ink);margin-right:auto}
+.logo span{background:var(--hi);color:#12202b;padding:0 6px;border-radius:6px}
+nav a,nav button{background:none;border:0;padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--ink);cursor:pointer;font-weight:500}
+nav a:hover,nav button:hover,nav a.on{background:var(--bg)}
+.badge{background:var(--brand);color:#fff;border-radius:99px;padding:0 7px;font-size:12px;margin-left:4px}
+main{max-width:1100px;margin:auto;padding:28px 20px 60px}
+.btn{background:var(--brand);color:#fff;border:0;border-radius:8px;padding:10px 18px;font-weight:600;cursor:pointer}
+.btn:hover{background:var(--brand-d)}.btn.ghost{background:none;color:var(--ink);border:1px solid var(--line)}.btn.sm{padding:6px 12px}.btn.danger{background:var(--danger)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.hero{padding:28px 0 20px}.hero h1{font-size:clamp(32px,6vw,52px);line-height:1.05;max-width:14ch}.hero p{color:var(--muted);max-width:46ch;margin:10px 0 0}
+.tools{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0}
+input,select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 12px;width:100%}
+.tools input{flex:1 1 220px;width:auto}.tools select{width:auto}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:18px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:6px}
+.card .pic{font-size:56px;text-align:center;background:var(--bg);border-radius:8px;padding:18px 0}
+.card .cat{color:var(--muted);font-size:13px}.price{font-weight:700;font-size:18px}.card .row{display:flex;justify-content:space-between;align-items:center;margin-top:auto;padding-top:8px}
+.low{color:var(--danger);font-size:13px}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:20px;margin-bottom:18px}
+.narrow{max-width:420px;margin:30px auto}.narrow label,.form label{display:block;font-weight:600;margin:12px 0 4px;font-size:14px}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:13px;color:var(--muted);font-weight:600}
+.tablewrap{overflow-x:auto}
+.qty{display:inline-flex;align-items:center;gap:8px}.qty button{width:28px;height:28px;border-radius:6px;border:1px solid var(--line);background:none;cursor:pointer}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:0 14px}.form .full{grid-column:1/-1}
+.status{padding:2px 10px;border-radius:99px;background:var(--bg);font-size:13px;font-weight:600}
+.tabs{display:flex;gap:8px;margin-bottom:18px}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:8px;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast.show{opacity:1}.empty{text-align:center;color:var(--muted);padding:40px 0}
+.err{color:var(--danger);min-height:20px;margin-top:8px}
+</style>
+</head>
+<body>
+<header><div class="bar"><a class="logo" href="#/"><span>Shop</span>smith</a><nav id="nav"></nav></div></header>
+<main id="app"></main>
+<div id="toast" role="status"></div>
+<script>
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money = n => '$' + Number(n).toFixed(2);
+const readJson = (k, fb) => { try { return JSON.parse(localStorage[k] || 'null') ?? fb; } catch { return fb; } };
+const S = { user: readJson('user', null), token: localStorage.token || '', cart: readJson('cart', []), products: [] };
+const saveCart = () => { localStorage.cart = JSON.stringify(S.cart); renderNav(); };
+function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 2200); }
+async function api(path, method = 'GET', body) {
+  if (location.protocol === 'file:') throw new Error('Please open Shopsmith through the local server (e.g. http://localhost:3000), not as a local file.');
+  const r = await fetch('/api' + path, { method, headers: { 'Content-Type': 'application/json', ...(S.token && { Authorization: 'Bearer ' + S.token }) }, body: body && JSON.stringify(body) });
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401 && S.token) { logout(true); }
+  if (!r.ok) throw new Error(d.error || 'Request failed');
+  return d;
+}
+function setSession(d) { S.user = d.user; S.token = d.token; localStorage.user = JSON.stringify(d.user); localStorage.token = d.token; }
+function logout(silent) { S.user = null; S.token = ''; delete localStorage.user; delete localStorage.token; if (!silent) toast('Logged out'); location.hash = '#/login'; renderNav(); }
+function renderNav() {
+  const n = S.cart.reduce((a, i) => a + i.qty, 0);
+  $('#nav').innerHTML = `<a href="#/">Shop</a><a href="#/cart">Cart<span class="badge">${n}</span></a>` +
+    (S.user ? `${S.user.role === 'admin' ? '<a href="#/admin">Admin</a>' : ''}<a href="#/orders">My orders</a><button id="lo">Log out (${esc(S.user.name)})</button>` : '<a href="#/login">Log in</a>');
+  const lo = $('#lo'); if (lo) lo.onclick = () => logout();
+}
+function addToCart(id) {
+  const p = S.products.find(p => p.id === id), line = S.cart.find(i => i.id === id);
+  if (!p || p.stock < 1) return toast('Product is out of stock');
+  if (line) { if (line.qty >= p.stock) return toast('No more stock available'); line.qty++; } else S.cart.push({ id, qty: 1 });
+  saveCart(); toast(p.name + ' added to cart');
+}
+// ---------- Views ----------
+async function shop() {
+  $('#app').innerHTML = `<section class="hero"><h1>Everyday goods, made well.</h1><p>A small catalog of things for your home, desk and travels. Free delivery on every order.</p></section>
+  <div class="tools"><input id="q" type="search" placeholder="Search products" aria-label="Search products"><select id="cat" aria-label="Category"><option value="">All categories</option></select></div><div id="list" class="grid"></div>`;
+  const fillCats = rows => {
+    shop.cats = [...new Set(rows.map(p => p.category))];
+    $('#cat').innerHTML = '<option value="">All categories</option>' + shop.cats.map(c => `<option>${esc(c)}</option>`).join('');
+  };
+  const load = async () => {
+    const q = $('#q').value, category = $('#cat').value;
+    S.products = await api(`/products?q=${encodeURIComponent(q)}&category=${encodeURIComponent(category)}`);
+    if (!shop.cats && !q && !category) fillCats(S.products);
+    $('#list').innerHTML = S.products.length ? S.products.map(p => `<article class="card"><div class="pic" aria-hidden="true">${esc(p.emoji)}</div><div class="cat">${esc(p.category)}</div><h3>${esc(p.name)}</h3><div class="cat">${esc(p.description)}</div>
+      <div class="row"><span class="price">${money(p.price)}</span>${p.stock > 0 ? `<button class="btn sm" data-add="${p.id}">Add to cart</button>` : '<span class="low">Sold out</span>'}</div>${p.stock > 0 && p.stock < 6 ? `<div class="low">Only ${p.stock} left</div>` : ''}</article>`).join('') : '<div class="empty" style="grid-column:1/-1">No products match your search. Try a different word or category.</div>';
+  };
+  let t; $('#q').oninput = () => { clearTimeout(t); t = setTimeout(() => load().catch(e => toast(e.message)), 250); };
+  $('#cat').onchange = () => load().catch(e => toast(e.message));
+  $('#list').onclick = e => { const b = e.target.closest('[data-add]'); if (b) addToCart(+b.dataset.add); };
+  await load();
+  if (shop.cats && shop.cats.length) $('#cat').innerHTML = '<option value="">All categories</option>' + shop.cats.map(c => `<option>${esc(c)}</option>`).join('');
+  else fillCats(S.products);
+}
+async function cart() {
+  S.products = await api('/products');
+  const rows = S.cart.map(i => ({ ...i, p: S.products.find(p => p.id === i.id) })).filter(r => r.p);
+  S.cart = rows.map(({ id, qty }) => ({ id, qty })); saveCart();
+  if (!rows.length) { $('#app').innerHTML = '<div class="empty"><h2>Your cart is empty</h2><p>Browse the shop and add something you like.</p><a class="btn" href="#/" style="text-decoration:none;display:inline-block">Go to shop</a></div>'; return; }
+  const total = rows.reduce((a, r) => a + r.p.price * r.qty, 0);
+  $('#app').innerHTML = `<h2>Your cart</h2><div class="panel tablewrap"><table><tr><th>Item</th><th>Price</th><th>Quantity</th><th>Subtotal</th><th></th></tr>${rows.map(r => `<tr><td>${esc(r.p.emoji)} ${esc(r.p.name)}</td><td>${money(r.p.price)}</td>
+    <td><span class="qty"><button data-d="-1" data-id="${r.id}" aria-label="Decrease">−</button>${r.qty}<button data-d="1" data-id="${r.id}" aria-label="Increase">+</button></span></td><td>${money(r.p.price * r.qty)}</td><td><button class="btn ghost sm" data-rm="${r.id}">Remove</button></td></tr>`).join('')}</table></div>
+    <div class="panel"><h3>Checkout · ${money(total)}</h3><label for="addr" style="font-weight:600;display:block;margin:12px 0 4px">Delivery address</label><textarea id="addr" rows="3" placeholder="Street, city, postcode"></textarea><div class="err" id="err"></div><button class="btn" id="place">Place order</button></div>`;
+  $('#app').onclick = e => {
+    const d = e.target.closest('[data-d]'), rm = e.target.closest('[data-rm]');
+    if (d) { const l = S.cart.find(i => i.id == d.dataset.id), p = S.products.find(p => p.id == l.id); if (!l || !p) return; l.qty += +d.dataset.d; if (l.qty > p.stock) { l.qty = p.stock; toast('Stock limit reached'); } if (l.qty < 1) S.cart = S.cart.filter(i => i !== l); saveCart(); cart(); }
+    if (rm) { S.cart = S.cart.filter(i => i.id != rm.dataset.rm); saveCart(); cart(); }
+  };
+  $('#place').onclick = async () => {
+    if (!S.user) { toast('Log in to place your order'); location.hash = '#/login'; return; }
+    try { $('#place').disabled = true; const o = await api('/orders', 'POST', { items: S.cart.map(i => ({ product_id: i.id, qty: i.qty })), address: $('#addr').value });
+      S.cart = []; saveCart(); S.products = []; toast('Order #' + o.id + ' placed'); location.hash = '#/orders';
+    } catch (e) { $('#err').textContent = e.message; $('#place').disabled = false; }
+  };
+}
+function authView(mode) {
+  const reg = mode === 'register';
+  $('#app').innerHTML = `<form class="panel narrow" id="f"><h2>${reg ? 'Create your account' : 'Log in'}</h2>${reg ? '<label for="n">Name</label><input id="n" required autocomplete="name">' : ''}
+    <label for="e">Email</label><input id="e" type="email" required autocomplete="email"><label for="p">Password</label><input id="p" type="password" required minlength="6" autocomplete="${reg ? 'new' : 'current'}-password">
+    <div class="err" id="err"></div><button class="btn" style="width:100%">${reg ? 'Create account' : 'Log in'}</button>
+    <p style="color:var(--muted)">${reg ? 'Already have an account? <a href="#/login">Log in</a>' : 'New here? <a href="#/register">Create an account</a>'}</p>${reg ? '' : '<p style="color:var(--muted);font-size:13px">Demo admin: admin@shop.com / admin123</p>'}</form>`;
+  $('#f').onsubmit = async e => { e.preventDefault();
+    try { setSession(await api('/auth/' + mode, 'POST', { name: reg ? $('#n').value : undefined, email: $('#e').value, password: $('#p').value })); renderNav(); toast('Welcome, ' + S.user.name); location.hash = S.cart.length ? '#/cart' : '#/'; }
+    catch (x) { $('#err').textContent = x.message; } };
+}
+const ordersTable = (os, isAdmin) => os.length ? `<div class="panel tablewrap"><table><tr><th>Order</th>${isAdmin ? '<th>Customer</th>' : ''}<th>Items</th><th>Total</th><th>Status</th></tr>${os.map(o => `<tr><td>#${o.id}<br><small>${new Date(o.created_at).toLocaleDateString()}</small></td>${isAdmin ? `<td>${esc(o.customer)}<br><small>${esc(o.address)}</small></td>` : ''}
+  <td>${(o.items || []).map(i => `${esc(i.name)} × ${i.qty}`).join('<br>')}</td><td>${money(o.total)}</td><td>${isAdmin ? `<select data-st="${o.id}" aria-label="Order status">${['Placed', 'Packed', 'Shipped', 'Delivered', 'Cancelled'].map(s => `<option ${s === o.status ? 'selected' : ''}>${s}</option>`).join('')}</select>` : `<span class="status">${esc(o.status)}</span>`}</td></tr>`).join('')}</table></div>` : '<div class="empty">No orders yet.</div>';
+async function orders() {
+  if (!S.user) return (location.hash = '#/login');
+  $('#app').innerHTML = '<h2 style="margin-bottom:16px">My orders</h2>' + ordersTable(await api('/orders'), false);
+}
+async function adminView(tab = 'products') {
+  $('#app').onclick = $('#app').onchange = null;
+  if (!S.user || S.user.role !== 'admin') { $('#app').innerHTML = '<div class="empty"><h2>Admins only</h2><p>Log in with an admin account to manage the store.</p></div>'; return; }
+  const tabs = `<div class="tabs"><button class="btn ${tab === 'products' ? '' : 'ghost'}" data-tab="products">Products</button><button class="btn ${tab === 'orders' ? '' : 'ghost'}" data-tab="orders">Orders</button></div>`;
+  $('#app').onclick = e => { const t = e.target.closest('[data-tab]'); if (t) adminView(t.dataset.tab).catch(x => toast(x.message)); };
+  if (tab === 'orders') {
+    $('#app').innerHTML = '<h2 style="margin-bottom:16px">Manage orders</h2>' + tabs + ordersTable(await api('/orders'), true);
+    $('#app').onchange = async e => { const s = e.target.closest('[data-st]'); if (s) { try { await api(`/orders/${s.dataset.st}/status`, 'PATCH', { status: s.value }); toast('Order #' + s.dataset.st + ' marked ' + s.value); } catch (x) { toast(x.message); adminView('orders'); } } };
+    return;
+  }
+  const ps = await api('/products'); let editing = null;
+  const draw = () => { const p = editing || { name: '', description: '', price: '', stock: '', category: '', emoji: '' };
+    $('#app').innerHTML = `<h2 style="margin-bottom:16px">Manage products</h2>${tabs}<form class="panel form" id="pf"><h3 class="full">${editing ? 'Edit product' : 'Add a product'}</h3>
+    <div><label for="a1">Name</label><input id="a1" required value="${esc(p.name)}"></div><div><label for="a2">Category</label><input id="a2" value="${esc(p.category)}"></div>
+    <div><label for="a3">Price ($)</label><input id="a3" type="number" step="0.01" min="0" required value="${esc(p.price)}"></div><div><label for="a4">Stock</label><input id="a4" type="number" min="0" required value="${esc(p.stock)}"></div>
+    <div><label for="a5">Emoji icon</label><input id="a5" maxlength="4" value="${esc(p.emoji)}"></div><div class="full"><label for="a6">Description</label><input id="a6" value="${esc(p.description)}"></div>
+    <div class="full err" id="err"></div><div class="full"><button class="btn">${editing ? 'Save changes' : 'Add product'}</button> ${editing ? '<button type="button" class="btn ghost" id="cn">Cancel</button>' : ''}</div></form>
+    <div class="panel tablewrap"><table><tr><th>Product</th><th>Price</th><th>Stock</th><th></th></tr>${ps.map(x => `<tr><td>${esc(x.emoji)} ${esc(x.name)}<br><small>${esc(x.category)}</small></td><td>${money(x.price)}</td><td>${x.stock}</td><td><button class="btn ghost sm" data-ed="${x.id}">Edit</button> <button class="btn danger sm" data-del="${x.id}">Delete</button></td></tr>`).join('')}</table></div>`;
+    $('#pf').onsubmit = async e => { e.preventDefault(); const b = { name: $('#a1').value, category: $('#a2').value, price: $('#a3').value, stock: $('#a4').value, emoji: $('#a5').value, description: $('#a6').value };
+      try { await api(editing ? '/products/' + editing.id : '/products', editing ? 'PUT' : 'POST', b); shop.cats = null; S.products = []; toast(editing ? 'Product saved' : 'Product added'); adminView('products'); } catch (x) { $('#err').textContent = x.message; } };
+    const cn = $('#cn'); if (cn) cn.onclick = () => { editing = null; draw(); };
+    $('#app').onclick = async e => { const t = e.target.closest('[data-tab]'), ed = e.target.closest('[data-ed]'), dl = e.target.closest('[data-del]');
+      if (t) return adminView(t.dataset.tab).catch(x => toast(x.message));
+      if (ed) { editing = ps.find(x => x.id == ed.dataset.ed); draw(); scrollTo(0, 0); }
+      if (dl && confirm('Delete this product? Past orders keep their item names.')) { try { await api('/products/' + dl.dataset.del, 'DELETE'); shop.cats = null; S.products = []; toast('Product deleted'); adminView('products'); } catch (x) { toast(x.message); } } };
+  }; draw();
+}
+// ---------- Router ----------
+async function route() {
+  const r = location.hash.slice(2) || ''; $('#app').onclick = $('#app').onchange = null;
+  document.querySelectorAll('nav a').forEach(a => a.classList.toggle('on', a.getAttribute('href') === '#/' + r));
+  try { await ({ '': shop, cart, login: () => authView('login'), register: () => authView('register'), orders, admin: () => adminView() }[r] || shop)(); }
+  catch (e) { $('#app').innerHTML = `<div class="empty">${esc(e.message)}</div>`; }
+}
+addEventListener('hashchange', route); renderNav(); route();
+</script>
+</body>
+</html>
